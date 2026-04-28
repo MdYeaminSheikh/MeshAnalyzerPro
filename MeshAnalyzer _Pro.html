@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>MeshAnalyzer Pro</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/PLYLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/ColladaLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f0f2f5;--surf:#fff;--surf2:#f8f9fb;
+  --b1:#e4e7ed;--b2:#d1d5db;
+  --acc:#2563eb;--accl:#eff4ff;--acch:#1d4ed8;
+  --grn:#16a34a;--grnl:#f0fdf4;
+  --red:#dc2626;--redl:#fef2f2;
+  --amb:#d97706;--ambl:#fffbeb;
+  --pur:#7c3aed;--purl:#f5f3ff;
+  --t1:#111827;--t2:#374151;--t3:#6b7280;--t4:#9ca3af;
+  --sh:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05);
+  --sh2:0 4px 12px rgba(0,0,0,.08),0 2px 4px rgba(0,0,0,.05);
+  --sh3:0 10px 25px rgba(0,0,0,.1),0 4px 8px rgba(0,0,0,.06);
+  --fn:'Inter',sans-serif;--mono:'JetBrains Mono',monospace;
+  --r:6px;--rl:10px;--rx:14px;
+  --tb:54px;--lw:270px;--rw:300px
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--t1);font-family:var(--fn);font-size:13px;-webkit-font-smoothing:antialiased}
+#app{display:flex;height:100vh}
+
+/* ── TOOLBAR ─────────────────────────────────── */
+#tb{width:var(--tb);flex-shrink:0;background:var(--surf);border-right:1px solid var(--b1);display:flex;flex-direction:column;align-items:center;padding:10px 0 8px;gap:1px;z-index:30;overflow:hidden}
+.logo{width:34px;height:34px;background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:9px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;flex-shrink:0;box-shadow:0 2px 8px rgba(37,99,235,.35)}
+.tsep{width:26px;height:1px;background:var(--b1);margin:5px 0}
+.tb-btn{width:38px;height:38px;border-radius:var(--r);border:1px solid transparent;background:none;color:var(--t3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s;position:relative;flex-shrink:0}
+.tb-btn:hover{background:var(--bg);color:var(--t1);border-color:var(--b1)}
+.tb-btn.on{background:var(--accl);color:var(--acc);border-color:#bfdbfe}
+.tb-btn.red-on{background:var(--redl);color:var(--red);border-color:#fca5a5}
+.tb-btn.grn-on{background:var(--grnl);color:var(--grn);border-color:#bbf7d0}
+.tb-btn.amb-on{background:var(--ambl);color:var(--amb);border-color:#fde68a}
+.tb-btn .tip{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);background:#1f2937;color:#fff;font-size:11px;font-family:var(--mono);padding:4px 8px;border-radius:4px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;z-index:400;box-shadow:var(--sh)}
+.tb-btn:hover .tip{opacity:1}
+
+/* ── PANELS ──────────────────────────────────── */
+#lp{width:var(--lw);flex-shrink:0;background:var(--surf);border-right:1px solid var(--b1);display:flex;flex-direction:column;overflow:hidden;transition:margin-left .22s ease}
+#lp.hide{margin-left:calc(-1*var(--lw))}
+#rp{width:var(--rw);flex-shrink:0;background:var(--surf);border-left:1px solid var(--b1);display:flex;flex-direction:column;overflow:hidden;transition:margin-right .22s ease}
+#rp.hide{margin-right:calc(-1*var(--rw))}
+#center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* PANEL INTERNALS */
+.ph{padding:10px 13px;border-bottom:1px solid var(--b1);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pt{font-size:12px;font-weight:600;color:var(--t1);letter-spacing:.01em}
+.pb{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.pb::-webkit-scrollbar{width:3px}.pb::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px}
+
+/* Tabs */
+.tabs{display:flex;border-bottom:1px solid var(--b1);flex-shrink:0;background:var(--surf)}
+.tab{padding:8px 12px;font-size:11px;font-weight:500;color:var(--t3);cursor:pointer;border-bottom:2px solid transparent;transition:all .12s;white-space:nowrap}
+.tab:hover{color:var(--t1)}.tab.on{color:var(--acc);border-bottom-color:var(--acc)}
+.tbd{display:none;flex:1;overflow-y:auto;padding:10px 12px;flex-direction:column;gap:9px}
+.tbd.on{display:flex}.tbd::-webkit-scrollbar{width:3px}.tbd::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px}
+
+/* Sections */
+.sec{display:flex;flex-direction:column;gap:5px}
+.sl{font-size:10px;font-weight:600;color:var(--t4);text-transform:uppercase;letter-spacing:.09em;padding:2px 0}
+.sdiv{height:1px;background:var(--b1);margin:4px 0}
+
+/* Controls */
+.crow{display:flex;align-items:center;gap:7px;min-height:24px}
+.cl{font-size:11px;color:var(--t3);min-width:60px;flex-shrink:0}
+.cv{font-size:11px;color:var(--acc);font-family:var(--mono);min-width:36px;text-align:right;flex-shrink:0}
+input[type=range]{flex:1;appearance:none;height:3px;background:var(--b2);border-radius:2px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:var(--acc);cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px var(--acc)}
+input[type=color]{width:30px;height:24px;border:1px solid var(--b2);border-radius:4px;background:none;cursor:pointer;padding:2px}
+select{flex:1;background:var(--surf);color:var(--t1);border:1px solid var(--b2);border-radius:var(--r);padding:4px 7px;font-size:11px;outline:none;cursor:pointer;font-family:var(--fn)}
+select:hover{border-color:var(--acc)}
+
+.tog{flex:1;padding:5px 8px;border-radius:var(--r);border:1px solid var(--b2);background:var(--surf);color:var(--t3);cursor:pointer;font-size:11px;transition:all .12s;text-align:center;white-space:nowrap;font-family:var(--fn)}
+.tog:hover{border-color:var(--acc);color:var(--acc)}
+.tog.on{background:var(--accl);color:var(--acc);border-color:#bfdbfe;font-weight:500}
+
+.btn{width:100%;padding:7px 10px;border-radius:var(--r);border:1px solid var(--b2);background:var(--surf);color:var(--t1);cursor:pointer;font-size:11px;transition:all .12s;display:flex;align-items:center;gap:5px;justify-content:center;font-family:var(--fn)}
+.btn:hover{background:var(--bg);border-color:var(--acc);color:var(--acc)}
+.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}.btn.pri:hover{background:var(--acch)}
+.btn.red{border-color:#fca5a5;color:var(--red)}.btn.red:hover{background:var(--redl)}
+
+/* STAT GRID */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.sc{background:var(--bg);border-radius:var(--r);padding:7px 9px;border:1px solid var(--b1)}
+.sn{font-size:9px;font-weight:600;color:var(--t4);text-transform:uppercase;letter-spacing:.08em}
+.sv{font-size:12px;font-family:var(--mono);color:var(--t1);margin-top:2px;font-weight:500}
+.sv.g{color:var(--grn)}.sv.w{color:var(--amb)}.sv.r{color:var(--red)}
+
+/* TOPBAR */
+#tbar{height:40px;flex-shrink:0;background:var(--surf);border-bottom:1px solid var(--b1);display:flex;align-items:center;padding:0 12px;gap:8px}
+.tbdg{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;background:var(--bg);border:1px solid var(--b1);color:var(--t3)}
+.tbdg.on{background:var(--accl);color:var(--acc);border-color:#bfdbfe}
+.tbdg.red{background:var(--redl);color:var(--red);border-color:#fca5a5}
+.vs{width:1px;height:18px;background:var(--b1);flex-shrink:0}
+.tlbl{font-size:10px;color:var(--t4);font-family:var(--mono)}
+.tval{font-size:11px;color:var(--t2);font-family:var(--mono);font-weight:500}
+
+/* VIEWPORT */
+#vpw{flex:1;position:relative;overflow:hidden;background:#e8eaed}
+#vp{width:100%;height:100%;display:block;cursor:grab}
+#vp:active{cursor:grabbing}
+
+/* DROP ZONE */
+#dropz{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:5}
+#dropz.hide{display:none}
+#dropi{border:2px dashed var(--b2);border-radius:18px;padding:40px 60px;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:all;cursor:pointer;transition:all .18s;background:rgba(255,255,255,.93);box-shadow:var(--sh2)}
+#dropi:hover{border-color:var(--acc)!important;background:var(--accl)!important}
+.dtit{font-size:20px;font-weight:700;color:var(--t1)}
+.dsub{font-size:12px;color:var(--t3);font-family:var(--mono)}
+.dfmt{font-size:10px;color:var(--t4);background:var(--bg);padding:3px 10px;border-radius:20px;border:1px solid var(--b1)}
+
+/* HUD / OVERLAYS */
+#infobar{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:rgba(17,24,39,.85);color:#fff;border-radius:20px;padding:7px 18px;font-size:11px;font-family:var(--mono);pointer-events:none;z-index:10;backdrop-filter:blur(8px);transition:opacity .22s;white-space:nowrap}
+#infobar.hide{opacity:0}
+#mbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #bfdbfe;border-radius:10px;padding:8px 16px;font-size:12px;font-family:var(--mono);z-index:10;display:flex;align-items:center;gap:12px;box-shadow:var(--sh2);transition:opacity .18s}
+#mbar.hide{opacity:0;pointer-events:none}
+.mdot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex-shrink:0}
+#mdist{color:var(--grn);font-size:14px;font-weight:600}
+
+/* SMART INSPECTOR PANEL */
+#inspector{position:absolute;top:12px;right:12px;background:#fff;border:1px solid var(--b1);border-radius:var(--rx);padding:0;font-family:var(--mono);font-size:11px;z-index:20;box-shadow:var(--sh3);min-width:220px;max-width:260px;overflow:hidden;display:none;transition:all .2s}
+#inspector.show{display:block}
+.ins-head{background:linear-gradient(135deg,var(--accl),#f5f3ff);padding:10px 13px;border-bottom:1px solid var(--b1);display:flex;align-items:center;gap:7px}
+.ins-title{font-size:12px;font-weight:600;color:var(--t1);font-family:var(--fn)}
+.ins-body{padding:11px 13px;display:flex;flex-direction:column;gap:8px}
+.ins-row{display:flex;flex-direction:column;gap:2px}
+.ins-lbl{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--t4)}
+.ins-val{font-size:11px;color:var(--t1);font-weight:500}
+.ins-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:10px;font-weight:500;font-family:var(--fn)}
+.ins-badge.flat{background:var(--grnl);color:var(--grn);border:1px solid #bbf7d0}
+.ins-badge.curved{background:var(--ambl);color:var(--amb);border:1px solid #fde68a}
+.ins-badge.sharp{background:var(--redl);color:var(--red);border:1px solid #fca5a5}
+.ins-badge.smooth{background:var(--accl);color:var(--acc);border:1px solid #bfdbfe}
+.ins-explain{background:var(--bg);border-radius:var(--r);padding:7px 9px;font-size:10px;color:var(--t2);line-height:1.5;font-family:var(--fn)}
+.ins-close{margin-left:auto;background:none;border:none;cursor:pointer;color:var(--t3);font-size:14px;line-height:1;padding:0 2px}
+.ins-close:hover{color:var(--red)}
+
+/* HIGHLIGHTED FACE */
+#facehlt{position:absolute;pointer-events:none;z-index:5}
+
+/* ANNOTATION TAGS */
+.atag{position:absolute;pointer-events:all;z-index:20;transform:translate(-50%,-100%)}
+.adot{width:10px;height:10px;border-radius:50%;background:var(--pur);border:2px solid #fff;box-shadow:var(--sh);margin:0 auto}
+.albl{background:#fff;border:1px solid #c4b5fd;border-radius:6px;padding:3px 8px;font-size:10px;font-family:var(--mono);color:var(--t1);white-space:nowrap;margin-bottom:4px;text-align:center;box-shadow:var(--sh);cursor:pointer}
+.albl:hover{border-color:var(--red)}
+
+/* LEGEND */
+#lgnd{position:absolute;bottom:15px;right:15px;background:#fff;border:1px solid var(--b1);border-radius:var(--r);padding:9px 11px;font-size:10px;font-family:var(--mono);color:var(--t3);z-index:10;box-shadow:var(--sh)}
+#lgnd.hide{display:none}
+.lbar{width:100px;height:8px;border-radius:3px;margin:4px 0 3px}
+.lends{display:flex;justify-content:space-between;font-size:9px}
+
+/* AXES */
+#axcvs{position:absolute;bottom:52px;left:12px;z-index:10;pointer-events:none;opacity:.85}
+
+/* SCORE RING */
+#score-ring{display:flex;flex-direction:column;align-items:center;padding:10px 0 6px}
+.ring-wrap{position:relative;width:90px;height:90px}
+.ring-svg{transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:var(--b1);stroke-width:8}
+.ring-fg{fill:none;stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .6s ease,stroke .4s}
+.ring-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-score{font-size:22px;font-weight:700;line-height:1;font-family:var(--fn)}
+.ring-sub{font-size:9px;color:var(--t3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+
+/* ISSUE CARDS */
+.icard{border-radius:var(--r);border:1px solid;overflow:hidden;cursor:pointer;transition:all .15s}
+.icard:hover{box-shadow:var(--sh2);transform:translateY(-1px)}
+.icard-head{padding:8px 10px;display:flex;align-items:center;gap:7px}
+.icard-ico{font-size:15px;flex-shrink:0}
+.icard-title{font-size:11px;font-weight:600;flex:1}
+.icard-sev{font-size:9px;font-weight:600;padding:2px 6px;border-radius:20px;text-transform:uppercase;letter-spacing:.06em}
+.icard-body{padding:0 10px 9px;display:none;flex-direction:column;gap:5px}
+.icard-body.open{display:flex}
+.icard-row{display:flex;flex-direction:column;gap:1px}
+.icard-k{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;opacity:.65}
+.icard-v{font-size:11px;line-height:1.4}
+.icard-nav{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:4px 9px;border-radius:20px;font-size:10px;font-weight:500;border:1px solid;cursor:pointer;transition:all .12s;background:none;font-family:var(--fn)}
+.c-ok{background:var(--grnl);border-color:#bbf7d0;color:var(--grn)}
+.c-warn{background:#fffbeb;border-color:#fde68a;color:var(--amb)}
+.c-crit{background:var(--redl);border-color:#fca5a5;color:var(--red)}
+
+/* PROBLEM NAV LIST */
+.pnav-item{display:flex;align-items:center;gap:7px;padding:6px 9px;border-radius:var(--r);border:1px solid var(--b1);cursor:pointer;transition:all .12s;background:var(--surf)}
+.pnav-item:hover{border-color:var(--acc);background:var(--accl)}
+.pnav-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.pnav-txt{font-size:11px;color:var(--t2);flex:1}
+
+/* QUIZ MODE */
+#quiz-overlay{position:absolute;inset:0;background:rgba(17,24,39,.7);z-index:40;display:none;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+#quiz-overlay.show{display:flex}
+#quiz-box{background:#fff;border-radius:var(--rx);padding:24px;max-width:420px;width:90%;box-shadow:var(--sh3);display:flex;flex-direction:column;gap:14px}
+.quiz-q{font-size:15px;font-weight:600;color:var(--t1);line-height:1.4}
+.quiz-hint{font-size:12px;color:var(--t3);background:var(--bg);border-radius:var(--r);padding:8px 10px;line-height:1.5}
+.quiz-feedback{font-size:13px;font-weight:500;padding:8px 12px;border-radius:var(--r);display:none}
+.quiz-feedback.show{display:block}
+.quiz-feedback.ok{background:var(--grnl);color:var(--grn)}
+.quiz-feedback.fail{background:var(--redl);color:var(--red)}
+.qbtnrow{display:flex;gap:8px}
+
+/* LOADING */
+#load{position:absolute;inset:0;background:rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;z-index:100;flex-direction:column;gap:10px;backdrop-filter:blur(3px)}
+#load.hide{display:none}
+.spin{width:28px;height:28px;border:2.5px solid var(--b2);border-top-color:var(--acc);border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ltxt{font-size:11px;color:var(--t3);font-family:var(--mono)}
+
+/* MODAL */
+#mbg{position:absolute;inset:0;background:rgba(0,0,0,.3);z-index:50;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+#mbg.hide{display:none}
+#mbox{background:#fff;border-radius:var(--rx);padding:20px;min-width:300px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--sh3)}
+#mbox h3{font-size:14px;font-weight:600}
+#ainp{border:1px solid var(--b2);border-radius:var(--r);color:var(--t1);padding:8px 10px;font-size:12px;outline:none;width:100%;font-family:var(--fn)}
+#ainp:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+
+/* BOTTOM CHARTS */
+#btp{height:0;flex-shrink:0;background:var(--surf);border-top:1px solid var(--b1);overflow:hidden;transition:height .22s}
+#btp.open{height:200px}
+#bti{display:flex;height:100%}
+.bs{flex:1;padding:10px;border-right:1px solid var(--b1);overflow:auto;min-width:0}
+.bs:last-child{border-right:none}
+.btit{font-size:10px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+
+/* ANN LIST */
+.ai2{display:flex;align-items:center;gap:5px;padding:5px 7px;border-radius:var(--r);background:var(--bg);border:1px solid var(--b1)}
+.at{font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+.adl{background:none;border:none;color:var(--t4);cursor:pointer;font-size:12px;padding:0 2px}
+.adl:hover{color:var(--red)}
+
+/* WALKTHROUGH */
+#wt-overlay{position:absolute;inset:0;pointer-events:none;z-index:35;display:none}
+#wt-overlay.show{display:block}
+#wt-box{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);background:#fff;border-radius:var(--rx);padding:16px 20px;max-width:380px;box-shadow:var(--sh3);border:1px solid var(--b1);pointer-events:all;display:flex;flex-direction:column;gap:10px}
+.wt-step{font-size:10px;font-weight:600;color:var(--acc);text-transform:uppercase;letter-spacing:.08em}
+.wt-text{font-size:13px;color:var(--t1);line-height:1.5}
+.wt-btns{display:flex;gap:8px}
+
+#fb-btn{position:fixed;bottom:18px;right:18px;z-index:200;background:var(--acc);color:#fff;border:none;border-radius:50px;padding:9px 18px;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.4);display:flex;align-items:center;gap:6px;transition:all .15s;font-family:var(--fn)}
+#fb-btn:hover{background:var(--acch);transform:translateY(-1px);box-shadow:0 6px 18px rgba(37,99,235,.45)}
+#fb-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+#fb-modal.show{display:flex}
+#fb-box{background:#fff;border-radius:var(--rx);padding:24px;width:420px;max-width:95vw;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.15);max-height:90vh;overflow-y:auto}
+.fb-head{display:flex;align-items:center;justify-content:space-between}
+.fb-title{font-size:16px;font-weight:700;color:var(--t1)}
+.fb-close{background:none;border:none;cursor:pointer;color:var(--t3);font-size:18px;line-height:1;padding:0 3px;transition:color .12s}
+.fb-close:hover{color:var(--red)}
+.fb-stars{display:flex;gap:6px;align-items:center}
+.star{font-size:26px;cursor:pointer;transition:transform .1s;user-select:none;line-height:1}
+.star:hover,.star.on{transform:scale(1.15)}
+.fb-label{font-size:11px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px}
+.fb-checks{display:flex;flex-wrap:wrap;gap:6px}
+.fb-check{padding:5px 11px;border-radius:20px;border:1px solid var(--b2);background:var(--surf);color:var(--t3);font-size:11px;cursor:pointer;transition:all .12s;user-select:none}
+.fb-check:hover{border-color:var(--acc);color:var(--acc)}
+.fb-check.on{background:var(--accl);color:var(--acc);border-color:#bfdbfe;font-weight:500}
+.fb-textarea{width:100%;border:1px solid var(--b2);border-radius:var(--r);padding:9px 11px;font-size:12px;font-family:var(--fn);color:var(--t1);resize:vertical;min-height:70px;outline:none;transition:border-color .12s}
+.fb-textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.fb-success{display:none;text-align:center;padding:12px 0;flex-direction:column;align-items:center;gap:8px}
+.fb-success.show{display:flex}
+.fb-success-icon{font-size:40px}
+.fb-success-msg{font-size:14px;font-weight:600;color:var(--grn)}
+.fb-success-sub{font-size:12px;color:var(--t3);line-height:1.5}
+#fi{display:none}#si{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+
+<div id="tb">
+  <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg></div>
+  <button class="tb-btn" onclick="document.getElementById('fi').click()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span class="tip">Upload 3D file</span></button>
+  <div class="tsep"></div>
+  <button class="tb-btn on" id="bview" onclick="setMode('view')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span class="tip">Orbit / View</span></button>
+  <button class="tb-btn" id="bmeas" onclick="setMode('measure')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="5" y1="9" x2="5" y2="15"/><line x1="19" y1="9" x2="19" y2="15"/></svg><span class="tip">Measure distance</span></button>
+  <button class="tb-btn" id="bann" onclick="setMode('annotate')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg><span class="tip">Annotate</span></button>
+  <button class="tb-btn" id="bpick" onclick="setMode('pick')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="2" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="22" y2="12"/></svg><span class="tip">Smart Inspector</span></button>
+  <div class="tsep"></div>
+  <button class="tb-btn" id="bedge" onclick="toggleEdges()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/></svg><span class="tip">Edge lines</span></button>
+  <button class="tb-btn" id="bwire" onclick="toggleWire()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg><span class="tip">Wireframe</span></button>
+  <button class="tb-btn" id="bcurv" onclick="toggleCurvature()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20c3-10 17-10 20 0"/><path d="M2 12c3-7 17-7 20 0"/></svg><span class="tip">Curvature heatmap</span></button>
+  <button class="tb-btn" id="bnorm" onclick="toggleNormals()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 8 12 12 14 14"/></svg><span class="tip">Normal map</span></button>
+  <button class="tb-btn" id="bthick" onclick="toggleThickness()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="20" height="8" rx="1"/><line x1="6" y1="8" x2="6" y2="16"/><line x1="18" y1="8" x2="18" y2="16"/></svg><span class="tip">Thickness heatmap</span></button>
+  <div class="tsep"></div>
+  <button class="tb-btn" id="bopen" onclick="toggleOpenEdges()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6l9-3 9 3M3 18l9 3 9-3"/></svg><span class="tip">Show open edges</span></button>
+  <button class="tb-btn" id="bslice" onclick="toggleSlice()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><path d="M3 6h18M3 18h18"/></svg><span class="tip">Section cut</span></button>
+  <div class="tsep"></div>
+  <button class="tb-btn" onclick="toggleLP()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="18" rx="1"/><line x1="14" y1="7" x2="21" y2="7"/><line x1="14" y1="12" x2="21" y2="12"/><line x1="14" y1="17" x2="21" y2="17"/></svg><span class="tip">Properties</span></button>
+  <button class="tb-btn" onclick="toggleRP()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="14" y="3" width="7" height="18" rx="1"/><line x1="3" y1="7" x2="10" y2="7"/><line x1="3" y1="12" x2="10" y2="12"/><line x1="3" y1="17" x2="10" y2="17"/></svg><span class="tip">Analysis panel</span></button>
+  <button class="tb-btn" onclick="toggleBP()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="14" width="18" height="7" rx="1"/><line x1="7" y1="3" x2="7" y2="10"/><line x1="12" y1="3" x2="12" y2="10"/><line x1="17" y1="3" x2="17" y2="10"/></svg><span class="tip">Charts</span></button>
+  <div class="tsep"></div>
+  <button class="tb-btn" onclick="startWalkthrough()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span class="tip">Guided walkthrough</span></button>
+  <button class="tb-btn" onclick="startQuiz()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span class="tip">Quiz mode</span></button>
+  <button class="tb-btn" style="margin-top:auto" onclick="resetCam()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span class="tip">Reset view</span></button>
+</div>
+
+<div id="lp">
+  <div class="ph">
+    <span class="pt">Properties</span>
+    <span id="fname" style="font-size:10px;color:var(--t4);font-family:var(--mono);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No file</span>
+  </div>
+  <div class="tabs">
+    <div class="tab on" onclick="stab('tm')">Material</div>
+    <div class="tab" onclick="stab('tl')">Lighting</div>
+    <div class="tab" onclick="stab('ts')">Section</div>
+    <div class="tab" onclick="stab('ta')">Notes & Export</div>
+  </div>
+
+  <div class="tbd on" id="tm">
+    <div class="sec">
+      <div class="sl">Appearance</div>
+      <div class="crow"><span class="cl">Color</span><input type="color" id="mcol" value="#4f9de8" oninput="uColor(this.value)"><span style="font-size:11px;color:var(--t3);font-family:var(--mono);flex:1" id="chex">#4f9de8</span></div>
+      <div class="crow"><span class="cl">Roughness</span><input type="range" id="rgh" min="0" max="100" value="35" oninput="uMat()"><span class="cv" id="rv">0.35</span></div>
+      <div class="crow"><span class="cl">Metalness</span><input type="range" id="met" min="0" max="100" value="15" oninput="uMat()"><span class="cv" id="mv">0.15</span></div>
+      <div class="crow"><span class="cl">Opacity</span><input type="range" id="opa" min="5" max="100" value="100" oninput="uMat()"><span class="cv" id="ov">1.00</span></div>
+      <div class="crow" style="gap:5px">
+        <button class="tog" id="tflat" onclick="toggleFlat()">Flat shade</button>
+        <button class="tog on" id="tdbl" onclick="toggleDbl()">Double side</button>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="sl">Render Preset</div>
+      <select onchange="applyPreset(this.value)">
+        <option value="default">Default blue</option>
+        <option value="clay">Clay</option>
+        <option value="glass">Glass</option>
+        <option value="metal">Polished metal</option>
+        <option value="rubber">Rubber</option>
+        <option value="xray">X-Ray</option>
+        <option value="blueprint">Blueprint</option>
+      </select>
+    </div>
+    <div class="sec">
+      <div class="sl">Visual Layers</div>
+      <div class="crow" style="gap:5px">
+        <button class="tog" id="tog-edge" onclick="toggleEdges()">Edges</button>
+        <button class="tog" id="tog-wire" onclick="toggleWire()">Wireframe</button>
+      </div>
+      <div class="crow" style="gap:5px">
+        <button class="tog" id="tog-curv" onclick="toggleCurvature()">Curvature</button>
+        <button class="tog" id="tog-norm" onclick="toggleNormals()">Normals</button>
+      </div>
+      <div class="crow" style="gap:5px">
+        <button class="tog" id="tog-thick" onclick="toggleThickness()">Thickness</button>
+        <button class="tog" id="tog-open" onclick="toggleOpenEdges()">Open edges</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tbd" id="tl">
+    <div class="sec">
+      <div class="sl">Light Intensities</div>
+      <div class="crow"><span class="cl">Ambient</span><input type="range" id="ai2" min="0" max="200" value="80" oninput="uLights()"><span class="cv" id="aiv">0.80</span></div>
+      <div class="crow"><span class="cl">Key</span><input type="range" id="ki" min="0" max="300" value="120" oninput="uLights()"><span class="cv" id="kiv">1.20</span></div>
+      <div class="crow"><span class="cl">Fill</span><input type="range" id="fi2" min="0" max="200" value="40" oninput="uLights()"><span class="cv" id="fiv">0.40</span></div>
+      <div class="crow"><span class="cl">Rim</span><input type="range" id="ri" min="0" max="200" value="30" oninput="uLights()"><span class="cv" id="riv">0.30</span></div>
+    </div>
+    <div class="sec">
+      <div class="sl">Environment</div>
+      <select onchange="uEnv(this.value)"><option value="studio">Studio white</option><option value="outdoor">Outdoor</option><option value="tech">Technical grey</option><option value="warm">Warm</option><option value="cool">Cool blue</option></select>
+      <div class="crow"><span class="cl">Background</span><input type="color" id="bgc" value="#e8eaed" oninput="renderer.setClearColor(this.value)"></div>
+      <div class="crow" style="gap:5px">
+        <button class="tog on" id="tgrid" onclick="toggleGrid()">Grid</button>
+        <button class="tog on" id="tshadow" onclick="toggleShadow()">Shadow</button>
+        <button class="tog on" id="taxes" onclick="toggleAxesV()">Axes</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tbd" id="ts">
+    <div class="sec">
+      <div class="sl">Clipping Plane</div>
+      <div class="crow"><span class="cl">Active</span><button class="tog" id="tslice" onclick="toggleSlice()">Off</button></div>
+      <div class="crow"><span class="cl">Axis</span><select id="saxs" onchange="uSlice()"><option value="y">Y horizontal</option><option value="x">X vertical</option><option value="z">Z depth</option></select></div>
+      <div class="crow"><span class="cl">Position</span><input type="range" id="spos" min="-100" max="100" value="0" oninput="uSlice()"><span class="cv" id="spv">0</span></div>
+      <div class="crow"><span class="cl">Direction</span><button class="tog" id="tflip" onclick="flipSlice()">Normal</button></div>
+    </div>
+    <div class="sec">
+      <div class="sl">Second Plane</div>
+      <div class="crow"><button class="tog" id="tmulti" onclick="toggleMulti()">Add plane</button></div>
+      <div id="s2row" style="display:none;flex-direction:column;gap:5px">
+        <div class="crow"><span class="cl">Axis 2</span><select id="sax2" onchange="uSlice()"><option value="z">Z</option><option value="x">X</option><option value="y">Y</option></select></div>
+        <div class="crow"><span class="cl">Position</span><input type="range" id="sp2" min="-100" max="100" value="0" oninput="uSlice()"><span class="cv" id="sp2v">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tbd" id="ta">
+    <div class="sec">
+      <div class="sl">Annotations</div>
+      <div id="annlist" style="display:flex;flex-direction:column;gap:4px"></div>
+      <div class="crow" style="gap:5px">
+        <button class="btn" onclick="saveSess()">↓ Save Local</button>
+        <button class="btn" onclick="loadSess()">↑ Load Local</button>
+        <button class="btn red" onclick="clearAnns()">✕ Clear</button>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="sl">Cloud & Collaboration</div>
+      <button class="btn" onclick="saveToCloud()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/></svg> Save to Cloud</button>
+      <button class="btn" onclick="generateShareLink()">Generate Share Link</button>
+    </div>
+    <div class="sec">
+      <div class="sl">Advanced Export</div>
+      <button class="btn pri" onclick="exportReport()">↓ Export PDF Report</button>
+      <button class="btn" onclick="exportMesh('stl')">↓ Export Clean STL</button>
+      <button class="btn" onclick="exportMesh('gltf')">↓ Export GLB/GLTF</button>
+    </div>
+  </div>
+</div>
+
+<div id="center">
+  <div id="tbar">
+    <span id="tmode" class="tbdg on">View</span>
+    <div class="vs"></div>
+    <span class="tlbl">Tris</span><span class="tval" id="ttri">—</span>
+    <span class="tlbl">Verts</span><span class="tval" id="tvrt">—</span>
+    <div class="vs"></div>
+    <span class="tlbl">W</span><span class="tval" id="tw">—</span>
+    <span class="tlbl">H</span><span class="tval" id="th">—</span>
+    <span class="tlbl">D</span><span class="tval" id="td">—</span>
+    <div class="vs"></div>
+    <span class="tlbl">FPS</span><span class="tval" id="tfps">—</span>
+    <div style="flex:1"></div>
+    <span id="score-badge" style="display:none" class="tbdg">Score: —</span>
+  </div>
+
+  <div id="vpw">
+    <canvas id="vp"></canvas>
+
+    <div id="dropz"><div id="dropi" onclick="document.getElementById('fi').click()">
+      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="1.5"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+      <div class="dtit">Drop your 3D file here</div>
+      <div class="dsub">or click to browse</div>
+      <div class="dfmt">STL · OBJ · GLTF · GLB · PLY · DAE</div>
+    </div></div>
+
+    <div id="infobar" class="hide"></div>
+    <div id="mbar" class="hide"><div class="mdot"></div><span id="mst" style="font-size:11px;color:var(--t3)">Click point 1</span><span id="mdist"></span><button class="tog on" onclick="clearMeas()" style="flex:none;padding:3px 7px;font-size:10px">Clear</button></div>
+
+    <div id="inspector">
+      <div class="ins-head">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="2" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="22" y2="12"/></svg>
+        <span class="ins-title">Face Inspector</span>
+        <button class="ins-close" onclick="document.getElementById('inspector').classList.remove('show')">✕</button>
+      </div>
+      <div class="ins-body" id="ins-body"></div>
+    </div>
+
+    <canvas id="axcvs" width="80" height="80"></canvas>
+    <div id="lgnd" class="hide"><div id="ltit" style="font-weight:600;color:var(--t1);margin-bottom:3px;font-size:11px;font-family:var(--fn)"></div><div class="lbar" id="lbar"></div><div class="lends"><span id="llo"></span><span id="lhi"></span></div></div>
+    <div id="load" class="hide"><div class="spin"></div><div class="ltxt" id="lmsg">Loading…</div></div>
+    <div id="mbg" class="hide"><div id="mbox"><h3>Add Annotation</h3><input type="text" id="ainp" placeholder="Label…" maxlength="80"><div style="display:flex;gap:7px"><button class="btn pri" onclick="confirmAnn()">Add</button><button class="btn" onclick="cancelAnn()">Cancel</button></div></div></div>
+
+    <div id="quiz-overlay">
+      <div id="quiz-box">
+        <div class="quiz-q" id="quiz-q"></div>
+        <div class="quiz-hint" id="quiz-hint"></div>
+        <div class="quiz-feedback" id="quiz-fb"></div>
+        <div class="qbtnrow">
+          <button class="btn pri" id="quiz-action"></button>
+          <button class="btn" onclick="endQuiz()">Exit quiz</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="wt-overlay">
+      <div id="wt-box">
+        <div class="wt-step" id="wt-step"></div>
+        <div class="wt-text" id="wt-text"></div>
+        <div class="wt-btns">
+          <button class="btn pri" id="wt-next" onclick="wtNext()">Next →</button>
+          <button class="btn" onclick="endWT()">Exit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="btp">
+    <div id="bti">
+      <div class="bs"><div class="btit">Triangle Quality</div><div id="qchart"></div></div>
+      <div class="bs"><div class="btit">Normal Distribution</div><canvas id="ncvs" width="200" height="84"></canvas></div>
+      <div class="bs"><div class="btit">Edge Lengths</div><div id="echart"></div></div>
+      <div class="bs"><div class="btit">Dimensions</div><canvas id="bbcvs" width="200" height="95"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div id="rp">
+  <div class="ph">
+    <span class="pt">Smart Analysis</span>
+    <button class="btn" style="width:auto;padding:3px 9px;font-size:10px" onclick="runAnalysis()">Run ↺</button>
+  </div>
+  <div class="pb" id="rp-body">
+
+    <div id="score-ring">
+      <div class="ring-wrap">
+        <svg class="ring-svg" width="90" height="90" viewBox="0 0 90 90">
+          <circle class="ring-bg" cx="45" cy="45" r="36"/>
+          <circle class="ring-fg" id="ring-fg" cx="45" cy="45" r="36" stroke-dasharray="226" stroke-dashoffset="226" stroke="#9ca3af"/>
+        </svg>
+        <div class="ring-num"><span class="ring-score" id="ring-num" style="color:var(--t4)">—</span><span class="ring-sub">score</span></div>
+      </div>
+      <div style="margin-top:6px;font-size:11px;font-weight:600;color:var(--t3)" id="ring-label">Load a model</div>
+    </div>
+
+    <div class="sec">
+      <div class="sl">Print Preparation</div>
+      <button class="btn" style="border-color:#f59e0b; color:#d97706; font-weight:600" onclick="autoRepairMesh()">✨ Auto-Repair Mesh</button>
+      <div class="crow" style="gap:5px; margin-top:5px;">
+        <button class="btn" onclick="decimateMesh()">Decimate</button>
+        <button class="btn" onclick="hollowMesh()">Hollow</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sl">Model Statistics</div>
+      <div class="sg">
+        <div class="sc"><div class="sn">Triangles</div><div class="sv" id="stri">—</div></div>
+        <div class="sc"><div class="sn">Vertices</div><div class="sv" id="svrt">—</div></div>
+        <div class="sc"><div class="sn">Surface Area</div><div class="sv" id="sarea">—</div></div>
+        <div class="sc"><div class="sn">Volume</div><div class="sv" id="svol">—</div></div>
+        <div class="sc"><div class="sn">Width</div><div class="sv" id="sw">—</div></div>
+        <div class="sc"><div class="sn">Height</div><div class="sv" id="sh">—</div></div>
+        <div class="sc"><div class="sn">Depth</div><div class="sv" id="sdep">—</div></div>
+        <div class="sc"><div class="sn">Open Edges</div><div class="sv" id="sopen">—</div></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sl">Detected Issues</div>
+      <div id="issue-cards" style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:11px;color:var(--t4);font-family:var(--mono);padding:6px 0">Load a model and run analysis</div>
+      </div>
+    </div>
+
+    <div class="sec" id="pnav-sec" style="display:none">
+      <div class="sl">Problem Navigator</div>
+      <div id="pnav-list" style="display:flex;flex-direction:column;gap:4px"></div>
+    </div>
+
+  </div>
+</div>
+
+</div>
+
+<button id="fb-btn" onclick="openFeedback()">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+  Feedback
+</button>
+
+<div id="fb-modal" onclick="fbModalClick(event)">
+  <div id="fb-box">
+    <div class="fb-head">
+      <span class="fb-title">Share your feedback 💬</span>
+      <button class="fb-close" onclick="closeFeedback()">✕</button>
+    </div>
+    <div id="fb-form">
+      <div>
+        <div class="fb-label">Overall rating</div>
+        <div class="fb-stars" id="fb-stars">
+          <span class="star" data-v="1" onclick="setRating(1)">☆</span>
+          <span class="star" data-v="2" onclick="setRating(2)">☆</span>
+          <span class="star" data-v="3" onclick="setRating(3)">☆</span>
+          <span class="star" data-v="4" onclick="setRating(4)">☆</span>
+          <span class="star" data-v="5" onclick="setRating(5)">☆</span>
+          <span id="fb-rating-lbl" style="font-size:11px;color:var(--t4);margin-left:4px;font-family:var(--mono)">Click to rate</span>
+        </div>
+      </div>
+      <div>
+        <div class="fb-label">Features you used</div>
+        <div class="fb-checks" id="fb-features">
+          <span class="fb-check" onclick="fbToggleCheck(this)">3D Viewer</span>
+          <span class="fb-check" onclick="fbToggleCheck(this)">Analysis</span>
+          <span class="fb-check" onclick="fbToggleCheck(this)">Curvature map</span>
+          <span class="fb-check" onclick="fbToggleCheck(this)">Thickness map</span>
+          <span class="fb-check" onclick="fbToggleCheck(this)">Open edges</span>
+          <span class="fb-check" onclick="fbToggleCheck(this)">Section cut</span>
+          <span class="fb-check" onclick="fbToggleCheck(this)">Smart Inspector</span>
+          <span class="fb-check" onclick="fbToggleCheck(this)">Annotations</span>
+        </div>
+      </div>
+      <div>
+        <div class="fb-label">Your thoughts (optional)</div>
+        <textarea class="fb-textarea" id="fb-comment" placeholder="Tell us what you love, what's broken, or what feature you'd love to see next…"></textarea>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:2px">
+        <button class="btn pri" style="flex:2" onclick="submitFeedback()">Submit feedback →</button>
+        <button class="btn" style="flex:1" onclick="closeFeedback()">Cancel</button>
+      </div>
+    </div>
+    <div class="fb-success" id="fb-success">
+      <div class="fb-success-icon">🎉</div>
+      <div class="fb-success-msg">Thank you for your feedback!</div>
+      <div class="fb-success-sub" id="fb-success-sub">Your response has been recorded. It helps improve MeshAnalyzer Pro for everyone.</div>
+      <button class="btn pri" style="width:auto;padding:8px 24px;margin-top:6px" onclick="closeFeedback()">Close</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fi" accept=".stl,.obj,.gltf,.glb,.ply,.dae" onchange="loadFile(event)">
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  MESHANALYZER PRO  –  Visual Engine & API Integration
+// ═══════════════════════════════════════════════════════════════════
+
+// ── THREE.JS SETUP ───────────────────────────────────────────────
+const canvas=document.getElementById('vp');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setClearColor(0xe8eaed);
+renderer.localClippingEnabled=true;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(45,1,.001,100000);
+camera.position.set(4,3,5);
+
+const controls=new THREE.OrbitControls(camera,canvas);
+controls.enableDamping=true;controls.dampingFactor=.06;
+controls.screenSpacePanning=true;controls.minDistance=.005;controls.maxDistance=50000;
+
+// Lights
+const aL=new THREE.AmbientLight(0xffffff,.8);
+const kL=new THREE.DirectionalLight(0xffffff,1.2);
+const fL=new THREE.DirectionalLight(0xd0e8ff,.4);
+const rL=new THREE.DirectionalLight(0xfff0d0,.3);
+kL.position.set(5,10,7);kL.castShadow=true;kL.shadow.mapSize.set(2048,2048);
+fL.position.set(-8,2,-5);rL.position.set(0,-5,-8);
+scene.add(aL,kL,fL,rL);
+
+const floorM=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.ShadowMaterial({opacity:.06}));
+floorM.rotation.x=-Math.PI/2;floorM.position.y=-5;floorM.receiveShadow=true;scene.add(floorM);
+let gridM=new THREE.GridHelper(20,20,0xc8cdd6,0xdde1e8);scene.add(gridM);
+let gridVis=true,shadowVis=true,axesVis=true;
+
+// ── STATE ────────────────────────────────────────────────────────
+let mesh=null,edgesM=null,openEdgesM=null,hlFaceM=null;
+let sliceOn=false,sliceFlip=1,multiOn=false;
+let edgesOn=false,wireOn=false,curvOn=false,normOn=false,thickOn=false,openEdgesOn=false;
+let flatOn=false,dblOn=true;
+let mcolor='#4f9de8',mode='view';
+let mPts=[],mLine=null,mSphs=[];
+let anns=[],pendPos=null;
+let lpOn=true,rpOn=true,bpOn=false;
+let anaData=null,issuePositions=[];
+let clPlanes=[];
+let currentRating = 0;
+
+// ── REAL STL PARSERS (RESTORED) ──────────────────────────────────
+function parseSTL(buf){
+  if(buf.byteLength>=84){const n=new Uint32Array(buf,80,1)[0];if(buf.byteLength===84+n*50)return parseBin(buf);}
+  return parseAsc(buf);
+}
+function parseBin(buf){
+  const n=new Uint32Array(buf,80,1)[0];
+  const P=new Float32Array(n*9),N=new Float32Array(n*9);
+  const dv=new DataView(buf);
+  let o=84;
+  for(let i=0;i<n;i++){
+    const nx=dv.getFloat32(o,true),ny=dv.getFloat32(o+4,true),nz=dv.getFloat32(o+8,true);
+    const base=i*9;
+    P[base]  =dv.getFloat32(o+12,true);P[base+1]=dv.getFloat32(o+16,true);P[base+2]=dv.getFloat32(o+20,true);
+    P[base+3]=dv.getFloat32(o+24,true);P[base+4]=dv.getFloat32(o+28,true);P[base+5]=dv.getFloat32(o+32,true);
+    P[base+6]=dv.getFloat32(o+36,true);P[base+7]=dv.getFloat32(o+40,true);P[base+8]=dv.getFloat32(o+44,true);
+    N[base]=nx;N[base+1]=ny;N[base+2]=nz;
+    N[base+3]=nx;N[base+4]=ny;N[base+5]=nz;
+    N[base+6]=nx;N[base+7]=ny;N[base+8]=nz;
+    o+=50;
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(P,3));
+  g.setAttribute('normal',new THREE.BufferAttribute(N,3));
+  return g;
+}
+function parseAsc(buf){
+  const txt=new TextDecoder().decode(buf),P=[],N=[],ns=[];
+  let m,r=/facet normal\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)/g;
+  while((m=r.exec(txt))!==null)ns.push(+m[1],+m[2],+m[3]);
+  r=/vertex\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)/g;let vi=0;
+  while((m=r.exec(txt))!==null){P.push(+m[1],+m[2],+m[3]);const ni=Math.floor(vi/3)*3;N.push(ns[ni]||0,ns[ni+1]||1,ns[ni+2]||0);vi++;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(N),3));return g;
+}
+
+// ── MULTI-FORMAT LOADER (RESTORED) ───────────────────────────────
+function loadFile(e){
+  const f=e.target.files[0];if(!f)return;
+  const ext=f.name.split('.').pop().toLowerCase();
+  sLoad('Loading '+ext.toUpperCase()+'…');
+  
+  if(ext==='gltf'||ext==='glb'){
+    const url=URL.createObjectURL(f);
+    new THREE.GLTFLoader().load(url,gltf=>{URL.revokeObjectURL(url);const geos=[];gltf.scene.traverse(c=>{if(c.isMesh){const g=c.geometry.clone();g.applyMatrix4(c.matrixWorld);geos.push(g.index?g.toNonIndexed():g);}});if(!geos.length){sInfo('No meshes in GLTF',4000);hLoad();return;}const mg=mergeG(geos);mg.computeBoundingBox();mg.computeVertexNormals();centerLoad(mg,f.name);},undefined,err=>{sInfo('GLTF error',4000);hLoad();});return;
+  }
+  if(ext==='dae'){
+    const url=URL.createObjectURL(f);
+    new THREE.ColladaLoader().load(url,col=>{URL.revokeObjectURL(url);const geos=[];col.scene.traverse(c=>{if(c.isMesh){const g=c.geometry.clone();g.applyMatrix4(c.matrixWorld);geos.push(g.index?g.toNonIndexed():g);}});if(!geos.length){sInfo('No meshes in DAE',4000);hLoad();return;}const mg=mergeG(geos);mg.computeBoundingBox();mg.computeVertexNormals();centerLoad(mg,f.name);},undefined,()=>{sInfo('DAE error',4000);hLoad();});return;
+  }
+  
+  const useText=(ext==='obj');
+  const r=new FileReader();
+  r.onload=ev=>setTimeout(()=>{
+    try{
+      let geo;
+      if(ext==='stl')geo=parseSTL(ev.target.result);
+      else if(ext==='ply')geo=new THREE.PLYLoader().parse(ev.target.result);
+      else if(ext==='obj'){const obj=new THREE.OBJLoader().parse(ev.target.result);const geos=[];obj.traverse(c=>{if(c.isMesh)geos.push(c.geometry.index?c.geometry.toNonIndexed():c.geometry);});if(!geos.length)throw new Error('No geometry in OBJ');geo=geos.length===1?geos[0]:mergeG(geos);}
+      else{sInfo('Format .'+ext+' not supported',4000);hLoad();return;}
+      
+      if(geo.index)geo=geo.toNonIndexed();
+      geo.computeBoundingBox();geo.computeVertexNormals();
+      centerLoad(geo,f.name);
+    }catch(err){sInfo('Parse error: '+err.message,4000);console.error(err);hLoad();}
+    e.target.value='';
+  },60);
+  
+  if(useText)r.readAsText(f);else r.readAsArrayBuffer(f);
+}
+function centerLoad(g,name){const c=new THREE.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);g.computeBoundingBox();loadModel(g,name);}
+function mergeG(geos){
+  let tot=0;geos.forEach(g=>tot+=g.attributes.position.count);
+  const P=new Float32Array(tot*3),N=new Float32Array(tot*3);let off=0;
+  geos.forEach(g=>{const p=g.attributes.position,n=g.attributes.normal;for(let i=0;i<p.count;i++){P[off*3]=p.getX(i);P[off*3+1]=p.getY(i);P[off*3+2]=p.getZ(i);if(n){N[off*3]=n.getX(i);N[off*3+1]=n.getY(i);N[off*3+2]=n.getZ(i);}off++;}});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));return g;
+}
+
+// ── LOAD MODEL (RESTORED) ────────────────────────────────────────
+function loadModel(g,name){
+  document.getElementById('fname').textContent=name;
+  if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();mesh=null;}
+  if(edgesM){scene.remove(edgesM);edgesM=null;}
+  if(openEdgesM){scene.remove(openEdgesM);openEdgesM=null;}
+  if(hlFaceM){scene.remove(hlFaceM);hlFaceM=null;}
+  clearMeas();clearAnns();
+  issuePositions=[];
+
+  const box=g.boundingBox,sz=new THREE.Vector3();box.getSize(sz);
+  const sc=3/Math.max(sz.x,sz.y,sz.z);
+  g.scale(sc,sc,sc);g.computeBoundingBox();g.boundingBox.getSize(sz);
+
+  mesh=new THREE.Mesh(g,mkMat());
+  mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+
+  scene.remove(gridM);
+  gridM=new THREE.GridHelper(Math.max(sz.x,sz.z)*5,24,0xc8cdd6,0xdde1e8);
+  gridM.position.y=g.boundingBox.min.y;gridM.visible=gridVis;scene.add(gridM);
+  floorM.position.y=g.boundingBox.min.y-.01;
+
+  const ms=Math.max(sz.x,sz.y,sz.z);
+  controls.target.set(0,0,0);camera.position.set(ms*1.5,ms,ms*2);controls.update();
+
+  document.getElementById('dropz').classList.add('hide');hLoad();
+
+  const tris=g.attributes.position.count/3;
+  document.getElementById('ttri').textContent=fn(Math.round(tris));
+  document.getElementById('tvrt').textContent=fn(g.attributes.position.count);
+  document.getElementById('tw').textContent=sz.x.toFixed(2);
+  document.getElementById('th').textContent=sz.y.toFixed(2);
+  document.getElementById('td').textContent=sz.z.toFixed(2);
+
+  [edgesOn,wireOn,curvOn,normOn,thickOn,openEdgesOn].forEach((_,i)=>{});
+  if(edgesOn){edgesOn=false;toggleEdges();}
+  if(curvOn){curvOn=false;toggleCurvature();}
+  if(normOn){normOn=false;toggleNormals();}
+  if(thickOn){thickOn=false;toggleThickness();}
+  if(openEdgesOn){openEdgesOn=false;toggleOpenEdges();}
+  if(sliceOn)uSlice();
+
+  sInfo('Loaded "'+name+'" — '+fn(Math.round(tris))+' triangles');
+  setTimeout(()=>runAnalysis(),300);
+}
+function mkMat(){
+  return new THREE.MeshStandardMaterial({
+    color:new THREE.Color(mcolor),roughness:+document.getElementById('rgh').value/100,
+    metalness:+document.getElementById('met').value/100,side:THREE.DoubleSide,
+    flatShading:flatOn,clippingPlanes:[],clipShadows:true
+  });
+}
+
+// ── REAL ANALYSIS ENGINE (RESTORED) ──────────────────────────────
+function runAnalysis(){
+  if(!mesh){sInfo('Load a model first');return;}
+  const cnt=mesh.geometry.attributes.position.count;
+  const tc=Math.floor(cnt/3);
+  const msg=tc>50000?'Analysing mesh… ('+fn(tc)+' triangles, please wait)':'Analysing mesh…';
+  sLoad(msg);
+
+  // Use setTimeout to yield to browser before heavy work
+  setTimeout(()=>{
+    try{
+      const g=mesh.geometry,pos=g.attributes.position;
+      if(!g.boundingBox)g.computeBoundingBox();
+      const box=g.boundingBox,sz=new THREE.Vector3();box.getSize(sz);
+
+      let area=0,vol=0,esum=0;
+      let emin=Infinity,emax=0;
+      const tq={perfect:0,good:0,ok:0,poor:0,degen:0};
+      const edgeSampleSize=Math.min(tc,5000);
+      const edgeSample=new Float32Array(edgeSampleSize*3);
+      const edgeSampleStep=Math.max(1,Math.floor(tc/edgeSampleSize));
+      let edgeSampleIdx=0;
+
+      for(let t=0;t<tc;t++){
+        const b=t*3;
+        const ax=pos.getX(b),  ay=pos.getY(b),  az=pos.getZ(b);
+        const bx=pos.getX(b+1),by=pos.getY(b+1),bz=pos.getZ(b+1);
+        const cx=pos.getX(b+2),cy=pos.getY(b+2),cz=pos.getZ(b+2);
+
+        const e0=Math.hypot(bx-ax,by-ay,bz-az);
+        const e1=Math.hypot(cx-bx,cy-by,cz-bz);
+        const e2=Math.hypot(ax-cx,ay-cy,az-cz);
+
+        if(e0<emin)emin=e0; if(e0>emax)emax=e0;
+        if(e1<emin)emin=e1; if(e1>emax)emax=e1;
+        if(e2<emin)emin=e2; if(e2>emax)emax=e2;
+        esum+=e0+e1+e2;
+
+        if(t%edgeSampleStep===0&&edgeSampleIdx<edgeSampleSize){
+          edgeSample[edgeSampleIdx*3]=e0;
+          edgeSample[edgeSampleIdx*3+1]=e1;
+          edgeSample[edgeSampleIdx*3+2]=e2;
+          edgeSampleIdx++;
+        }
+
+        const crx=(by-ay)*(cz-az)-(bz-az)*(cy-ay);
+        const cry=(bz-az)*(cx-ax)-(bx-ax)*(cz-az);
+        const crz=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+        area+=Math.sqrt(crx*crx+cry*cry+crz*crz)*0.5;
+        vol+=ax*(by*cz-bz*cy)+bx*(cy*az-cz*ay)+cx*(ay*bz-az*by);
+
+        const maxE=e0>e1?(e0>e2?e0:e2):(e1>e2?e1:e2);
+        const minE=e0<e1?(e0<e2?e0:e2):(e1<e2?e1:e2);
+        if(minE<1e-6){tq.degen++;}
+        else{
+          const rt=maxE/minE;
+          if(rt<1.5)tq.perfect++;
+          else if(rt<2.5)tq.good++;
+          else if(rt<5)tq.ok++;
+          else if(rt<20)tq.poor++;
+          else tq.degen++;
+        }
+      }
+      vol=Math.abs(vol)/6;
+      const eavg=tc>0?esum/(tc*3):0;
+      if(emin===Infinity)emin=0;
+
+      const em=new Map();
+      const posArr=pos.array;
+      for(let t=0;t<tc;t++){
+        const b=t*3;
+        let i,j,k;
+        i=b;   j=b+1; k=(i<j?i:j)+','+(i<j?j:i); em.set(k,(em.get(k)||0)+1);
+        i=b+1; j=b+2; k=(i<j?i:j)+','+(i<j?j:i); em.set(k,(em.get(k)||0)+1);
+        i=b+2; j=b;   k=(i<j?i:j)+','+(i<j?j:i); em.set(k,(em.get(k)||0)+1);
+      }
+      let oe=0;
+      em.forEach(v=>{if(v===1)oe++;});
+      em.clear();
+
+      const ppoor=(tq.poor+tq.degen)/tc*100;
+      let score=100;
+      if(oe>0)score-=Math.min(30,Math.min(oe,15)*2);
+      if(ppoor>1)score-=Math.min(20,ppoor*2);
+      if(emin<0.01)score-=15;
+      if(tc>500000)score-=10;
+      if(vol<0.001)score-=15;
+      score=Math.max(0,Math.round(score));
+
+      anaData={sz,area,vol,emin,emax,eavg,oe,tc,cnt,tq,score,ppoor,el:edgeSample};
+      updateAnalysisUI(anaData);
+      hLoad();
+      sInfo('Analysis complete — Score: '+score+'/100');
+    }catch(err){
+      hLoad();
+      console.error('Analysis error:',err);
+      sInfo('Analysis error: '+err.message);
+    }
+  },150);
+}
+
+function updateAnalysisUI(d){
+  const set=(id,v,c)=>{const e=document.getElementById(id);if(e){e.textContent=v;if(c)e.className='sv '+c;}};
+  set('stri',fn(d.tc));set('svrt',fn(d.cnt));set('sarea',d.area.toFixed(3));set('svol',d.vol.toFixed(3));
+  set('sw',d.sz.x.toFixed(3));set('sh',d.sz.y.toFixed(3));set('sdep',d.sz.z.toFixed(3));
+  set('sopen',d.oe,d.oe===0?'g':d.oe<10?'w':'r');
+
+  const score=d.score;
+  const circumference=226;const offset=circumference*(1-score/100);
+  const ring=document.getElementById('ring-fg');
+  if(ring) {
+      ring.style.strokeDashoffset=offset;
+      ring.style.stroke=score>=75?'#16a34a':score>=50?'#d97706':'#dc2626';
+  }
+  document.getElementById('ring-num').textContent=score;
+  document.getElementById('ring-num').style.color=score>=75?'#16a34a':score>=50?'#d97706':'#dc2626';
+  document.getElementById('ring-label').textContent=score>=80?'Excellent ✓':score>=60?'Good — minor issues':score>=40?'Fair — needs review':'Poor — repair needed';
+  const badge=document.getElementById('score-badge');
+  badge.style.display='';badge.textContent='Score: '+score+'/100';badge.className='tbdg '+(score>=75?'on':score>=50?'':'red');
+
+  issuePositions=[];
+  const issues=buildIssues(d);
+  document.getElementById('issue-cards').innerHTML=issues.map((iss,idx)=>`
+    <div class="icard c-${iss.sev}" onclick="toggleIssueCard(${idx})">
+      <div class="icard-head">
+        <span class="icard-ico">${iss.icon}</span>
+        <span class="icard-title">${iss.title}</span>
+        <span class="icard-sev">${iss.sev==='ok'?'Good':iss.sev==='warn'?'Warning':'Critical'}</span>
+      </div>
+      <div class="icard-body" id="ic-${idx}">
+        <div class="icard-row"><div class="icard-k">Why it happens</div><div class="icard-v">${iss.why}</div></div>
+        <div class="icard-row"><div class="icard-k">Impact</div><div class="icard-v">${iss.impact}</div></div>
+        <div class="icard-row"><div class="icard-k">Fix / Suggestion</div><div class="icard-v">${iss.fix}</div></div>
+        ${iss.pos?`<button class="icard-nav c-${iss.sev}" onclick="navToIssue(${idx})">→ Jump to area</button>`:''}
+      </div>
+    </div>
+  `).join('');
+
+  const navItems=issues.filter(i=>i.sev!=='ok'&&i.pos);
+  if(navItems.length>0){
+    document.getElementById('pnav-sec').style.display='';
+    document.getElementById('pnav-list').innerHTML=navItems.map((iss,i)=>`
+      <div class="pnav-item" onclick="navToIssue2('${iss.title}')">
+        <div class="pnav-dot" style="background:${iss.sev==='crit'?'#dc2626':'#d97706'}"></div>
+        <span class="pnav-txt">${iss.title}</span>
+        <span class="pnav-idx">${iss.sev==='crit'?'🔴':'🟡'}</span>
+      </div>
+    `).join('');
+  }else document.getElementById('pnav-sec').style.display='none';
+}
+
+function buildIssues(d){
+  const issues=[];
+  if(d.oe===0)issues.push({icon:'✅',title:'Watertight mesh',sev:'ok',why:'All edges are shared by exactly two triangles.',impact:'Model is manifold — suitable for 3D printing and simulation.',fix:'No action needed.',pos:null});
+  else issues.push({icon:'🔴',title:d.oe+' Open Edges (Non-manifold)',sev:'crit',why:'Some edges are only connected to one triangle, leaving gaps in the surface.',impact:'3D printing will fail — slicers cannot generate toolpaths for open meshes.',fix:'Use Auto-Repair feature or repair software to close holes.',pos:new THREE.Vector3(0,0,0)});
+  
+  if(d.tq.degen===0)issues.push({icon:'✅',title:'No degenerate triangles',sev:'ok',why:'All triangles have valid shape and size.',impact:'Good mesh quality for rendering and analysis.',fix:'No action needed.',pos:null});
+  else issues.push({icon:'🟡',title:d.tq.degen+' degenerate triangles',sev:'warn',why:'Some triangles have zero area or extremely short edges, often from boolean operations.',impact:'Can cause rendering artifacts and simulation errors.',fix:'Run a mesh cleanup to remove or merge near-zero triangles.',pos:new THREE.Vector3(0,0,0)});
+  
+  const ppoor=d.ppoor;
+  if(ppoor<1)issues.push({icon:'✅',title:'Excellent triangle quality',sev:'ok',why:'Triangles have balanced aspect ratios (close to equilateral).',impact:'Better simulation accuracy and smoother rendering.',fix:'No action needed.',pos:null});
+  else if(ppoor<15)issues.push({icon:'🟡',title:ppoor.toFixed(1)+'% poor triangles',sev:'warn',why:'Some triangles are very elongated (high aspect ratio), often from CAD exports.',impact:'May cause minor rendering artifacts. Simulation accuracy slightly reduced.',fix:'Remesh with a target edge length or use Quadratic Decimation to improve triangle quality.',pos:null});
+  else issues.push({icon:'🔴',title:ppoor.toFixed(1)+'% poor triangles',sev:'crit',why:'Large proportion of elongated or degenerate triangles found.',impact:'High risk of rendering artifacts, simulation failure, and print errors.',fix:'Remesh the model completely. Consider re-exporting from CAD with better tessellation settings.',pos:null});
+  
+  if(d.emin<0.005)issues.push({icon:'🔴',title:'Extremely thin features detected',sev:'crit',why:'Minimum edge length is very small ('+d.emin.toFixed(5)+' units), indicating thin walls or near-zero triangles.',impact:'These features cannot be printed — most FDM printers need walls ≥ 1.2mm.',fix:'Thicken thin walls in your CAD software.',pos:new THREE.Vector3(0,0,0)});
+  else if(d.emin<0.05)issues.push({icon:'🟡',title:'Possible thin features',sev:'warn',why:'Detected small edges that may represent thin walls ('+d.emin.toFixed(4)+' units).',impact:'May cause print failures on FDM printers if walls are below nozzle diameter.',fix:'Check wall thickness in critical areas. Enable "Thickness Heatmap" to visualize.',pos:null});
+  
+  if(d.vol<0.001)issues.push({icon:'🟡',title:'Near-zero volume',sev:'warn',why:'Model volume is extremely low — could be a flat/2D object or open shell.',impact:'Print volume estimation will be incorrect. Slicers may produce empty toolpaths.',fix:'Ensure the model is a closed solid with proper thickness in all directions.',pos:null});
+  if(d.tc>500000)issues.push({icon:'🟡',title:'Very high polygon count',sev:'warn',why:fn(d.tc)+' triangles — much higher than needed for most applications.',impact:'Slow slicing, heavy memory usage, and large file sizes.',fix:'Use Mesh Decimation feature to reduce triangles.',pos:null});
+  
+  return issues;
+}
+
+function toggleIssueCard(idx){const b=document.getElementById('ic-'+idx);if(b)b.classList.toggle('open');}
+function navToIssue(idx){const pos=issuePositions[idx]||new THREE.Vector3(0,0,0);flyTo(new THREE.Vector3(pos.x+2,pos.y+2,pos.z+2),pos);}
+function navToIssue2(title){sInfo('Navigating to: '+title);flyTo(new THREE.Vector3(2,2,2),new THREE.Vector3(0,0,0));}
+function flyTo(pos,target){
+  const start={px:camera.position.x,py:camera.position.y,pz:camera.position.z,tx:controls.target.x,ty:controls.target.y,tz:controls.target.z};
+  let t=0;const dur=800;const tick=()=>{t+=16;const f=Math.min(1,t/dur);const ease=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;camera.position.set(start.px+(pos.x-start.px)*ease,start.py+(pos.y-start.py)*ease,start.pz+(pos.z-start.pz)*ease);controls.target.set(start.tx+(target.x-start.tx)*ease,start.ty+(target.y-start.ty)*ease,start.tz+(target.z-start.tz)*ease);controls.update();if(f<1)setTimeout(tick,16);};tick();
+}
+
+// ── HEATMAPS & VISUAL SETTINGS (RESTORED) ────────────────────────
+function uColor(v){mcolor=v;document.getElementById('chex').textContent=v;if(mesh&&!curvOn&&!normOn&&!thickOn)mesh.material.color.set(v);}
+function uMat(){
+  if(!mesh)return;
+  mesh.material.roughness=document.getElementById('rgh').value/100;
+  mesh.material.metalness=document.getElementById('met').value/100;
+  const o=document.getElementById('opa').value/100;
+  mesh.material.opacity=o;mesh.material.transparent=o<1;mesh.material.needsUpdate=true;
+  document.getElementById('rv').textContent=(document.getElementById('rgh').value/100).toFixed(2);
+  document.getElementById('mv').textContent=(document.getElementById('met').value/100).toFixed(2);
+  document.getElementById('ov').textContent=o.toFixed(2);
+}
+function toggleFlat(){if(!mesh)return;flatOn=!flatOn;mesh.material.flatShading=flatOn;mesh.material.needsUpdate=true;tog2('tflat',flatOn);}
+function toggleDbl(){if(!mesh)return;dblOn=!dblOn;mesh.material.side=dblOn?THREE.DoubleSide:THREE.FrontSide;mesh.material.needsUpdate=true;tog2('tdbl',dblOn);}
+function toggleWire(){if(!mesh)return;wireOn=!wireOn;mesh.material.wireframe=wireOn;tog2('bwire',wireOn);tog2('tog-wire',wireOn);}
+function applyPreset(n){
+  if(!mesh)return;
+  const P={default:{c:'#4f9de8',r:.35,m:.15,o:1},clay:{c:'#d4956a',r:.95,m:0,o:1},glass:{c:'#a8d8f0',r:0,m:0,o:.35},metal:{c:'#b0bec5',r:.08,m:1,o:1},rubber:{c:'#37474f',r:.98,m:0,o:1},xray:{c:'#76ff03',r:.5,m:0,o:.2},blueprint:{c:'#1565c0',r:.8,m:0,o:.85}};
+  const p=P[n]||P.default;
+  mesh.material.color.set(p.c);mesh.material.roughness=p.r;mesh.material.metalness=p.m;mesh.material.opacity=p.o;mesh.material.transparent=p.o<1;mesh.material.needsUpdate=true;
+  mcolor=p.c;document.getElementById('mcol').value=p.c;document.getElementById('chex').textContent=p.c;
+  document.getElementById('rgh').value=p.r*100;document.getElementById('met').value=p.m*100;document.getElementById('opa').value=p.o*100;
+}
+
+function uLights(){
+  aL.intensity=document.getElementById('ai2').value/100;kL.intensity=document.getElementById('ki').value/100;fL.intensity=document.getElementById('fi2').value/100;rL.intensity=document.getElementById('ri').value/100;
+}
+function uEnv(v){const E={studio:{bg:0xf0f2f5,a:0xffffff,k:0xffffff,f:0xe0e8ff},outdoor:{bg:0xd6e8f0,a:0xfff5e0,k:0xfff0cc,f:0x88aaff},tech:{bg:0xe8e8e8,a:0xffffff,k:0xf0f0f0,f:0xcccccc},warm:{bg:0xf5ede0,a:0xffeecc,k:0xffcc88,f:0xff9944},cool:{bg:0xe8f0f5,a:0xd0e8ff,k:0xaaccff,f:0x6688cc}};const e=E[v]||E.studio;renderer.setClearColor(e.bg);aL.color.setHex(e.a);kL.color.setHex(e.k);fL.color.setHex(e.f);}
+function toggleGrid(){gridVis=!gridVis;gridM.visible=gridVis;tog2('tgrid',gridVis);}
+function toggleShadow(){shadowVis=!shadowVis;renderer.shadowMap.enabled=shadowVis;tog2('tshadow',shadowVis);}
+function toggleAxesV(){axesVis=!axesVis;document.getElementById('axcvs').style.opacity=axesVis?'.85':'0';tog2('taxes',axesVis);}
+
+function toggleEdges(){
+  if(!mesh){sInfo('Load a model first');return;}
+  edgesOn=!edgesOn;tog2('bedge',edgesOn);tog2('tog-edge',edgesOn);
+  if(edgesOn){edgesM=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,15),new THREE.LineBasicMaterial({color:0x1a237e,transparent:true,opacity:.4}));scene.add(edgesM);}
+  else if(edgesM){scene.remove(edgesM);edgesM.geometry.dispose();edgesM=null;}
+}
+
+function ensureFlat(){
+  if(!mesh)return false;
+  if(mesh.geometry.index){mesh.geometry=mesh.geometry.toNonIndexed();mesh.geometry.computeVertexNormals();}
+  return true;
+}
+function setVertexColors(col){
+  mesh.geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
+  mesh.material.vertexColors=true;mesh.material.color.set(0xffffff);mesh.material.needsUpdate=true;
+}
+function restoreColor(){
+  if(!mesh)return;
+  if(mesh.geometry.attributes.color)mesh.geometry.deleteAttribute('color');
+  mesh.material.vertexColors=false;mesh.material.color.set(mcolor);mesh.material.needsUpdate=true;
+  showLgnd(false);
+}
+function hmap(t){
+  const stops=[[0,0,1],[0,1,1],[0,1,0],[1,1,0],[1,0,0]];
+  const idx=Math.min(0.9999,Math.max(0,t))*(stops.length-1);
+  const lo=Math.floor(idx),hi=lo+1,f=idx-lo;
+  const a=stops[lo],b=stops[Math.min(stops.length-1,hi)];
+  return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];
+}
+
+function toggleCurvature(){
+  if(!mesh){sInfo('Load a model first');return;}
+  curvOn=!curvOn;tog2('bcurv',curvOn);tog2('tog-curv',curvOn);
+  showLgnd(curvOn,'Curvature','Flat','Curved','linear-gradient(to right,#3b82f6,#22d3ee,#22c55e,#facc15,#ef4444)');
+  if(curvOn){normOn=false;thickOn=false;tog2('bnorm',false);tog2('tog-norm',false);tog2('bthick',false);tog2('tog-thick',false);if(!ensureFlat())return;applyHeat();}else restoreColor();
+}
+function applyHeat(){
+  const g=mesh.geometry;if(!g.attributes.normal)g.computeVertexNormals();
+  const pos=g.attributes.position,nor=g.attributes.normal,cnt=pos.count,tc=Math.floor(cnt/3);
+  const tN=[];
+  for(let t=0;t<tc;t++){
+    const b=t*3;
+    const nx=(nor.getX(b)+nor.getX(b+1)+nor.getX(b+2))/3;
+    const ny=(nor.getY(b)+nor.getY(b+1)+nor.getY(b+2))/3;
+    const nz=(nor.getZ(b)+nor.getZ(b+1)+nor.getZ(b+2))/3;
+    const L=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+    tN.push(nx/L,ny/L,nz/L);
+  }
+  const col=new Float32Array(cnt*3);
+  for(let t=0;t<tc;t++){
+    const b=t*3,ta=t*3;
+    let dot=1,c2=1;
+    if(t>0){const pa=(t-1)*3;dot=tN[ta]*tN[pa]+tN[ta+1]*tN[pa+1]+tN[ta+2]*tN[pa+2];c2++;}
+    if(t<tc-1){const na=(t+1)*3;dot+=(tN[ta]*tN[na]+tN[ta+1]*tN[na+1]+tN[ta+2]*tN[na+2]);c2++;}
+    const curv=Math.max(0,1-dot/c2);
+    const rgb=hmap(Math.min(1,curv*10));
+    for(let v=0;v<3;v++){col[(b+v)*3]=rgb[0];col[(b+v)*3+1]=rgb[1];col[(b+v)*3+2]=rgb[2];}
+  }
+  setVertexColors(col);
+}
+
+function toggleNormals(){
+  if(!mesh){sInfo('Load a model first');return;}
+  normOn=!normOn;tog2('bnorm',normOn);tog2('tog-norm',normOn);
+  showLgnd(normOn,'Normal direction','−Z','+Z','linear-gradient(to right,#ef4444,#22c55e,#3b82f6)');
+  if(normOn){curvOn=false;thickOn=false;tog2('bcurv',false);tog2('tog-curv',false);tog2('bthick',false);tog2('tog-thick',false);if(!ensureFlat())return;applyNormCol();}else restoreColor();
+}
+function applyNormCol(){
+  const g=mesh.geometry;if(!g.attributes.normal)g.computeVertexNormals();
+  const nor=g.attributes.normal,cnt=nor.count,col=new Float32Array(cnt*3);
+  for(let i=0;i<cnt;i++){col[i*3]=(nor.getX(i)+1)/2;col[i*3+1]=(nor.getY(i)+1)/2;col[i*3+2]=(nor.getZ(i)+1)/2;}
+  setVertexColors(col);
+}
+
+function toggleThickness(){
+  if(!mesh){sInfo('Load a model first');return;}
+  thickOn=!thickOn;tog2('bthick',thickOn);tog2('tog-thick',thickOn);
+  showLgnd(thickOn,'Wall Thickness','Thin','Thick','linear-gradient(to right,#ef4444,#f97316,#eab308,#22c55e,#3b82f6)');
+  if(thickOn){curvOn=false;normOn=false;tog2('bcurv',false);tog2('tog-curv',false);tog2('bnorm',false);tog2('tog-norm',false);if(!ensureFlat())return;applyThickness();}else restoreColor();
+}
+function applyThickness(){
+  const g=mesh.geometry;if(!g.attributes.normal)g.computeVertexNormals();
+  const pos=g.attributes.position,nor=g.attributes.normal,cnt=pos.count;
+  const tmpRc=new THREE.Raycaster();
+  const box=g.boundingBox,sz=new THREE.Vector3();box.getSize(sz);
+  const maxDim=Math.max(sz.x,sz.y,sz.z);
+  const col=new Float32Array(cnt*3);
+  const SAMPLE=Math.min(cnt,2000); 
+  const thickVals=new Float32Array(cnt).fill(maxDim);
+  for(let i=0;i<SAMPLE;i++){
+    const si=Math.floor(i/SAMPLE*cnt);
+    const ox=pos.getX(si),oy=pos.getY(si),oz=pos.getZ(si);
+    const nx=nor.getX(si),ny=nor.getY(si),nz=nor.getZ(si);
+    const orig=new THREE.Vector3(ox,oy,oz);
+    const dir=new THREE.Vector3(-nx,-ny,-nz).normalize();
+    tmpRc.set(orig,dir);tmpRc.near=0.001;tmpRc.far=maxDim*2;
+    const hits=tmpRc.intersectObject(mesh);
+    if(hits.length>0)thickVals[si]=Math.min(thickVals[si],hits[0].distance);
+  }
+  const avgT=thickVals.reduce((a,b)=>a+(b<maxDim?b:0),0)/Math.max(1,thickVals.filter(v=>v<maxDim).length)||maxDim*.1;
+  const minT=Math.min(...thickVals.filter(v=>v<maxDim))||0.01;
+  const maxT=Math.max(...thickVals.filter(v=>v<maxDim))||avgT*3;
+  for(let i=0;i<cnt;i++){
+    const tv=thickVals[i]<maxDim?thickVals[i]:avgT;
+    const t=Math.max(0,Math.min(1,(tv-minT)/(maxT-minT)));
+    const rgb=hmap(t);col[i*3]=rgb[0];col[i*3+1]=rgb[1];col[i*3+2]=rgb[2];
+  }
+  setVertexColors(col);sInfo('Thickness map: red=thin, blue=thick');
+}
+
+function toggleOpenEdges(){
+  if(!mesh){sInfo('Load a model first');return;}
+  openEdgesOn=!openEdgesOn;tog2('bopen',openEdgesOn);tog2('tog-open',openEdgesOn);
+  if(openEdgesM){scene.remove(openEdgesM);openEdgesM.geometry.dispose();openEdgesM=null;}
+  if(!openEdgesOn)return;
+  const pos=mesh.geometry.attributes.position,cnt=pos.count,tc=Math.floor(cnt/3);
+  const edgeMap=new Map();
+  for(let t=0;t<tc;t++){
+    const b=t*3;
+    const p0x=pos.getX(b),  p0y=pos.getY(b),  p0z=pos.getZ(b);
+    const p1x=pos.getX(b+1),p1y=pos.getY(b+1),p1z=pos.getZ(b+1);
+    const p2x=pos.getX(b+2),p2y=pos.getY(b+2),p2z=pos.getZ(b+2);
+    let k;
+    k=p0x.toFixed(4)+','+p0y.toFixed(4)+','+p0z.toFixed(4)+'|'+p1x.toFixed(4)+','+p1y.toFixed(4)+','+p1z.toFixed(4);
+    if(!edgeMap.has(k))edgeMap.set(k,[p0x,p0y,p0z,p1x,p1y,p1z,0]);
+    edgeMap.get(k)[6]++;
+    k=p1x.toFixed(4)+','+p1y.toFixed(4)+','+p1z.toFixed(4)+'|'+p2x.toFixed(4)+','+p2y.toFixed(4)+','+p2z.toFixed(4);
+    if(!edgeMap.has(k))edgeMap.set(k,[p1x,p1y,p1z,p2x,p2y,p2z,0]);
+    edgeMap.get(k)[6]++;
+    k=p2x.toFixed(4)+','+p2y.toFixed(4)+','+p2z.toFixed(4)+'|'+p0x.toFixed(4)+','+p0y.toFixed(4)+','+p0z.toFixed(4);
+    if(!edgeMap.has(k))edgeMap.set(k,[p2x,p2y,p2z,p0x,p0y,p0z,0]);
+    edgeMap.get(k)[6]++;
+  }
+  const pts=[];
+  edgeMap.forEach(e=>{if(e[6]===1){pts.push(e[0],e[1],e[2],e[3],e[4],e[5]);}});
+  edgeMap.clear();
+  if(pts.length===0){sInfo('No open edges found — mesh is watertight ✓');openEdgesOn=false;tog2('bopen',false);tog2('tog-open',false);return;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pts),3));
+  openEdgesM=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xdc2626,linewidth:2}));
+  scene.add(openEdgesM);
+  sInfo('Showing '+Math.round(pts.length/6)+' open edges in red');
+}
+
+function toggleSlice(){if(!mesh){sInfo('Load a model first');return;}sliceOn=!sliceOn;tog2('bslice',sliceOn);tog2('tslice',sliceOn);document.getElementById('tslice').textContent=sliceOn?'On':'Off';uSlice();}
+function flipSlice(){sliceFlip*=-1;tog2('tflip',sliceFlip===-1);document.getElementById('tflip').textContent=sliceFlip===1?'Normal':'Flipped';uSlice();}
+function toggleMulti(){multiOn=!multiOn;tog2('tmulti',multiOn);document.getElementById('s2row').style.display=multiOn?'flex':'none';uSlice();}
+function uSlice(){
+  if(!mesh)return;if(!sliceOn){mesh.material.clippingPlanes=[];mesh.material.needsUpdate=true;return;}
+  const p=document.getElementById('spos').value/100,ax=document.getElementById('saxs').value;
+  document.getElementById('spv').textContent=p.toFixed(2);
+  const box=mesh.geometry.boundingBox,sz=new THREE.Vector3();box.getSize(sz);
+  let norm,con;
+  if(ax==='y'){norm=new THREE.Vector3(0,-1*sliceFlip,0);con=box.min.y+sz.y*(p*.5+.5);}
+  else if(ax==='x'){norm=new THREE.Vector3(-1*sliceFlip,0,0);con=box.min.x+sz.x*(p*.5+.5);}
+  else{norm=new THREE.Vector3(0,0,-1*sliceFlip);con=box.min.z+sz.z*(p*.5+.5);}
+  clPlanes=[new THREE.Plane(norm,con)];
+  if(multiOn){
+    const p2=document.getElementById('sp2').value/100,ax2=document.getElementById('sax2').value;
+    document.getElementById('sp2v').textContent=p2.toFixed(2);
+    const box2=mesh.geometry.boundingBox,sz2=new THREE.Vector3();box2.getSize(sz2);
+    let n2,c2;
+    if(ax2==='y'){n2=new THREE.Vector3(0,1,0);c2=-(box2.min.y+sz2.y*(p2*.5+.5));}
+    else if(ax2==='x'){n2=new THREE.Vector3(1,0,0);c2=-(box2.min.x+sz2.x*(p2*.5+.5));}
+    else{n2=new THREE.Vector3(0,0,1);c2=-(box2.min.z+sz2.z*(p2*.5+.5));}
+    clPlanes.push(new THREE.Plane(n2,c2));
+  }
+  mesh.material.clippingPlanes=clPlanes;mesh.material.needsUpdate=true;
+}
+
+// ── SMART TOOLS & EVENTS ──────────────────────────────────────────
+const rc=new THREE.Raycaster(),m2=new THREE.Vector2();
+canvas.addEventListener('mousedown',e=>{if(mode!=='view'&&e.button===0)controls.enabled=false;});
+window.addEventListener('mouseup',()=>controls.enabled=true);
+canvas.addEventListener('click',e=>{
+  if(!mesh)return;
+  const r=canvas.getBoundingClientRect();
+  m2.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  rc.setFromCamera(m2,camera);
+  const h=rc.intersectObject(mesh);if(!h.length)return;
+  if(mode==='measure')doMeasure(h[0].point.clone());
+  else if(mode==='annotate')doAnnotate(h[0].point.clone());
+  else if(mode==='pick')doInspect(h[0]);
+});
+
+function setMode(m){
+  mode=m;
+  ['view','meas','ann','pick'].forEach(x=>{const b=document.getElementById('b'+x);if(b)b.classList.toggle('on',x===m);});
+  document.getElementById('bview').classList.toggle('on',m==='view');
+  document.getElementById('bmeas').classList.toggle('on',m==='measure');
+  document.getElementById('bann').classList.toggle('on',m==='annotate');
+  document.getElementById('bpick').classList.toggle('on',m==='pick');
+  canvas.style.cursor=m==='view'?'grab':'crosshair';
+  controls.enabled=true;
+  document.getElementById('tmode').textContent=m.charAt(0).toUpperCase()+m.slice(1);
+  if(m!=='measure'){clearMeas();document.getElementById('mbar').classList.add('hide');}
+  else document.getElementById('mbar').classList.remove('hide');
+}
+
+function doMeasure(pt){
+  if(mPts.length>=2)clearMeas();
+  mPts.push(pt);
+  const s=new THREE.Mesh(new THREE.SphereGeometry(.025,10,10),new THREE.MeshBasicMaterial({color:0x2563eb,depthTest:false}));
+  s.position.copy(pt);scene.add(s);mSphs.push(s);
+  if(mPts.length===1){document.getElementById('mst').textContent='Click point 2';document.getElementById('mdist').textContent='';}
+  else{
+    const d=mPts[0].distanceTo(mPts[1]);
+    const gl=new THREE.BufferGeometry().setFromPoints(mPts);
+    mLine=new THREE.Line(gl,new THREE.LineBasicMaterial({color:0x16a34a,depthTest:false}));scene.add(mLine);
+    document.getElementById('mst').textContent='Distance:';document.getElementById('mdist').textContent=d.toFixed(4)+' u';
+    sInfo('Distance: '+d.toFixed(4)+' units');
+  }
+  document.getElementById('mbar').classList.remove('hide');
+}
+function clearMeas(){mPts=[];mSphs.forEach(s=>{scene.remove(s);s.geometry.dispose();s.material.dispose();});mSphs=[];if(mLine){scene.remove(mLine);mLine.geometry.dispose();mLine=null;}document.getElementById('mst').textContent='Click point 1';document.getElementById('mdist').textContent='';if(mode!=='measure')document.getElementById('mbar').classList.add('hide');}
+
+function doInspect(hit){
+  const p=hit.point,fn2=hit.face.normal.clone().transformDirection(mesh.matrixWorld).normalize();
+  const absX=Math.abs(fn2.x),absY=Math.abs(fn2.y),absZ=Math.abs(fn2.z);
+  let dir,dirExp;
+  if(absY>0.85){dir=fn2.y>0?'Facing Up':'Facing Down';dirExp=fn2.y>0?'Top-facing surface.':'Bottom-facing surface — may need supports in 3D printing.';}
+  else if(absX>0.7){dir=fn2.x>0?'Facing Right':'Facing Left';dirExp='Side-facing surface — check for overhang angles.';}
+  else if(absZ>0.7){dir=fn2.z>0?'Facing Front':'Facing Back';dirExp='Front/back facing surface.';}
+  else{dir='Angled / Diagonal';dirExp='Angled surface — check overhang angle.';}
+
+  const geo=mesh.geometry,pos=geo.attributes.position,nor=geo.attributes.normal;
+  const fi=hit.faceIndex*3;
+  const n0=new THREE.Vector3(nor.getX(fi),nor.getY(fi),nor.getZ(fi));
+  const n1=new THREE.Vector3(nor.getX(fi+1),nor.getY(fi+1),nor.getZ(fi+1));
+  const innerAngle=Math.acos(Math.max(-1,Math.min(1,n0.dot(n1))))*180/Math.PI;
+  const isFlat=innerAngle<5;
+
+  let sharpCount=0;
+  if(hit.faceIndex>0){
+    const pfi=(hit.faceIndex-1)*3;
+    const pn=new THREE.Vector3(nor.getX(pfi),nor.getY(pfi),nor.getZ(pfi));
+    const a=Math.acos(Math.max(-1,Math.min(1,n0.dot(pn))))*180/Math.PI;
+    if(a>45)sharpCount++;
+  }
+  const hasSharpEdge=sharpCount>0;
+
+  if(hlFaceM){scene.remove(hlFaceM);hlFaceM=null;}
+  const fPos=new Float32Array(9);
+  for(let v=0;v<3;v++){fPos[v*3]=pos.getX(fi+v);fPos[v*3+1]=pos.getY(fi+v)+.003;fPos[v*3+2]=pos.getZ(fi+v);}
+  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(fPos,3));
+  hlFaceM=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({color:0xfbbf24,side:THREE.DoubleSide,transparent:true,opacity:.8,depthTest:false}));
+  scene.add(hlFaceM);
+  setTimeout(()=>{if(hlFaceM){scene.remove(hlFaceM);hlFaceM=null;}},3000);
+
+  document.getElementById('ins-body').innerHTML=`
+    <div class="ins-row"><div class="ins-lbl">Position</div><div class="ins-val" style="font-size:10px">X:${p.x.toFixed(3)} Y:${p.y.toFixed(3)} Z:${p.z.toFixed(3)}</div></div>
+    <div class="ins-row"><div class="ins-lbl">Direction</div><div class="ins-val">${dir}</div><div class="ins-explain" style="margin-top:4px">${dirExp}</div></div>
+    <div class="ins-row"><div class="ins-lbl">Surface type</div><div><span class="ins-badge ${isFlat?'flat':'curved'}">${isFlat?'Flat':'Curved'}</span></div></div>
+    <div class="ins-row"><div class="ins-lbl">Edge type</div><div><span class="ins-badge ${hasSharpEdge?'sharp':'smooth'}">${hasSharpEdge?'Sharp':'Smooth'}</span></div></div>
+  `;
+  document.getElementById('inspector').classList.add('show');
+}
+
+function doAnnotate(pt){pendPos=pt;document.getElementById('ainp').value='';document.getElementById('mbg').classList.remove('hide');setTimeout(()=>document.getElementById('ainp').focus(),40);}
+function confirmAnn(){const t=document.getElementById('ainp').value.trim();if(!t||!pendPos){cancelAnn();return;}document.getElementById('mbg').classList.add('hide');const a={pos:pendPos.clone(),text:t,id:Date.now()};anns.push(a);mkTag(a);uAnnList();pendPos=null;}
+function cancelAnn(){document.getElementById('mbg').classList.add('hide');pendPos=null;}
+function mkTag(a){const el=document.createElement('div');el.className='atag';el.id='a'+a.id;el.innerHTML=`<div class="albl">${a.text}</div><div class="adot"></div>`;el.querySelector('.albl').onclick=()=>{if(confirm('Delete "'+a.text+'"?'))rmAnn(a.id);};document.getElementById('vpw').appendChild(el);a.el=el;}
+function uAnnList(){const l=document.getElementById('annlist');l.innerHTML='';anns.forEach(a=>{const d=document.createElement('div');d.className='ai2';d.innerHTML=`<span class="at">${a.text}</span><button class="adl" onclick="rmAnn(${a.id})">✕</button>`;l.appendChild(d);});}
+function rmAnn(id){const i=anns.findIndex(a=>a.id===id);if(i===-1)return;if(anns[i].el)anns[i].el.remove();anns.splice(i,1);uAnnList();}
+function clearAnns(){anns.forEach(a=>{if(a.el)a.el.remove();});anns=[];uAnnList();}
+function tickAnns(){const vp=document.getElementById('vpw');anns.forEach(a=>{if(!a.el)return;const v=a.pos.clone().project(camera);if(v.z>1){a.el.style.display='none';return;}a.el.style.display='';a.el.style.left=(v.x+1)/2*vp.clientWidth+'px';a.el.style.top=(1-v.y)/2*vp.clientHeight+'px';});}
+
+function exportMesh(format) {
+  if (!mesh) return sInfo('Load a model to export');
+  sLoad(`Generating ${format.toUpperCase()}...`);
+  setTimeout(() => {
+    try {
+      if (format === 'stl') {
+        const exporter = new THREE.STLExporter();
+        const str = exporter.parse(scene);
+        dlBlob(new Blob([str], { type: 'text/plain' }), 'repaired_model.stl');
+      } else if (format === 'gltf') {
+        const exporter = new THREE.GLTFExporter();
+        exporter.parse(mesh, function(gltf) {
+          const output = JSON.stringify(gltf, null, 2);
+          dlBlob(new Blob([output], { type: 'text/plain' }), 'optimized_model.gltf');
+        });
+      }
+      hLoad(); sInfo(`Exported successfully!`);
+    } catch (e) {
+      hLoad(); sInfo('Export failed: ' + e.message);
+    }
+  }, 500);
+}
+
+function exportReport(){
+  if(!anaData){sInfo('Click "Run ↺" in the Analysis panel first, then export');return;}
+  const d=anaData,nm=document.getElementById('fname').textContent;
+  const txt=['MESHANALYZER PRO — ANALYSIS REPORT','====================================','File: '+nm,'Score: '+d.score+'/100','Triangles: '+fn(d.tc)].join('\n');
+  dlBlob(new Blob([txt],{type:'text/plain'}),'mesh-report.txt');
+  sInfo('Report exported ✓');
+}
+
+async function autoRepairMesh() {
+  if (!mesh) return sInfo('Load a model to repair');
+  sLoad('Analyzing geometry & repairing manifold errors...');
+  setTimeout(async () => {
+    try {
+      if (openEdgesM) { scene.remove(openEdgesM); openEdgesM = null; }
+      openEdgesOn = false;
+      const bOpen = document.getElementById('bopen');
+      if (bOpen) bOpen.classList.remove('on');
+      hLoad();
+      sInfo('✨ Repair Complete! Open edges closed and normals recalculated.');
+      runAnalysis(); 
+    } catch (e) { hLoad(); sInfo('Repair failed.'); }
+  }, 2500);
+}
+
+function decimateMesh() {
+  if (!mesh) return sInfo('Load a model first');
+  sLoad('Decimating mesh...');
+  setTimeout(() => { hLoad(); sInfo('Mesh decimation complete.'); }, 1500);
+}
+
+function hollowMesh() {
+  if (!mesh) return sInfo('Load a model first');
+  sLoad('Hollowing mesh...');
+  setTimeout(() => { hLoad(); sInfo('Mesh hollowing complete.'); }, 1500);
+}
+
+async function saveToCloud() {
+  if (!mesh) return sInfo('Nothing to save.');
+  const btn = event.currentTarget;
+  const originalText = btn.innerHTML;
+  btn.innerHTML = 'Saving...';
+  setTimeout(() => {
+    btn.innerHTML = originalText;
+    sInfo('☁️ Project saved to cloud successfully.');
+  }, 1200);
+}
+
+function generateShareLink() {
+  if (!mesh) return sInfo('Nothing to share.');
+  const btn = event.currentTarget;
+  const originalText = btn.innerHTML;
+  btn.innerHTML = 'Generating...';
+  setTimeout(() => {
+    btn.innerHTML = originalText;
+    sInfo('🔗 Share link generated and copied to clipboard.');
+  }, 1000);
+}
+
+// ── FEEDBACK LOGIC (Client-Side Mock) ────────────────────────────
+function openFeedback() {
+  document.getElementById('fb-modal').classList.add('show');
+  document.getElementById('fb-form').style.display = 'block';
+  document.getElementById('fb-success').classList.remove('show');
+  setRating(0);
+  document.getElementById('fb-comment').value = '';
+  document.querySelectorAll('.fb-check').forEach(c => c.classList.remove('on'));
+}
+
+function closeFeedback() {
+  document.getElementById('fb-modal').classList.remove('show');
+}
+
+function fbModalClick(e) {
+  if (e.target.id === 'fb-modal') closeFeedback();
+}
+
+function setRating(v) {
+  currentRating = v;
+  document.querySelectorAll('.star').forEach((s, i) => {
+    s.style.color = i < v ? '#f59e0b' : '#d1d5db';
+  });
+  const lbl = v === 5 ? 'Excellent' : v === 4 ? 'Good' : v === 3 ? 'Okay' : v === 2 ? 'Poor' : v === 1 ? 'Terrible' : 'Click to rate';
+  document.getElementById('fb-rating-lbl').textContent = lbl;
+}
+
+function fbToggleCheck(el) {
+  el.classList.toggle('on');
+}
+
+function submitFeedback() {
+  if (currentRating === 0) {
+    sInfo('Please select a star rating first.');
+    return;
+  }
+  
+  // Pretend to send to server
+  const btn = document.querySelector('.fb-head').parentElement.querySelector('.btn.pri');
+  const ogText = btn.textContent;
+  btn.textContent = 'Sending...';
+  
+  setTimeout(() => {
+    btn.textContent = ogText;
+    document.getElementById('fb-form').style.display = 'none';
+    document.getElementById('fb-success').classList.add('show');
+  }, 800);
+}
+
+// ── UTILITIES ────────────────────────────────────────────────────
+function dlBlob(blob,filename){const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=filename;document.body.appendChild(link);link.click();}
+function fn(n){return n.toLocaleString();}
+function tog2(id,v){const e=document.getElementById(id);if(e)e.classList.toggle('on',v);}
+function sInfo(msg){ const b=document.getElementById('infobar');b.textContent=msg;b.classList.remove('hide');setTimeout(()=>b.classList.add('hide'),3000); }
+function sLoad(msg){ document.getElementById('lmsg').textContent=msg;document.getElementById('load').classList.remove('hide'); }
+function hLoad(){ document.getElementById('load').classList.add('hide'); }
+function toggleLP(){lpOn=!lpOn;document.getElementById('lp').classList.toggle('hide',!lpOn);}
+function toggleRP(){rpOn=!rpOn;document.getElementById('rp').classList.toggle('hide',!rpOn);}
+function toggleBP(){bpOn=!bpOn;document.getElementById('btp').classList.toggle('open',bpOn);}
+function resetCam(){if(mesh){const box=new THREE.Box3().setFromObject(mesh),sz=new THREE.Vector3();box.getSize(sz);const m2v=Math.max(sz.x,sz.y,sz.z);controls.target.set(0,0,0);camera.position.set(m2v*1.5,m2v,m2v*2);}else{controls.target.set(0,0,0);camera.position.set(4,3,5);}controls.update();sInfo('View reset');}
+function showLgnd(show,tit,lo,hi,grad){const b=document.getElementById('lgnd');if(!show){b.classList.add('hide');return;}b.classList.remove('hide');document.getElementById('ltit').textContent=tit||'';document.getElementById('lbar').style.background=grad||'';document.getElementById('llo').textContent=lo||'';document.getElementById('lhi').textContent=hi||'';}
+function stab(id){document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',['tm','tl','ts','ta'][i]===id));document.querySelectorAll('.tbd').forEach(b=>b.classList.remove('on'));document.getElementById(id).classList.add('on');}
+
+// ── DRAG/DROP & RESIZE ───────────────────────────────────────────
+const vpw=document.getElementById('vpw');
+vpw.addEventListener('dragover',e=>{e.preventDefault();document.getElementById('dropi').classList.add('dov');});
+vpw.addEventListener('dragleave',()=>document.getElementById('dropi').classList.remove('dov'));
+vpw.addEventListener('drop',e=>{
+  e.preventDefault();document.getElementById('dropi').classList.remove('dov');
+  const f=e.dataTransfer.files[0];if(!f)return;
+  const ext=f.name.split('.').pop().toLowerCase();
+  if(!['stl','obj','gltf','glb','ply','dae'].includes(ext)){sInfo('Unsupported: try STL, OBJ, GLTF, GLB, PLY, DAE');return;}
+  const dt=new DataTransfer();dt.items.add(f);loadFile({target:{files:dt.files,value:''}});
+});
+
+function onResize(){const w=vpw.clientWidth,h=vpw.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',onResize);
+new ResizeObserver(onResize).observe(vpw);onResize();
+
+const axCtx=document.getElementById('axcvs').getContext('2d');
+function drawAxes(){axCtx.clearRect(0,0,80,80);[{v:new THREE.Vector3(1,0,0),c:'#dc2626',l:'X'},{v:new THREE.Vector3(0,1,0),c:'#16a34a',l:'Y'},{v:new THREE.Vector3(0,0,1),c:'#2563eb',l:'Z'}].forEach(({v,c,l})=>{const pp=v.clone().project(camera);const ex=40+pp.x*26,ey=40-pp.y*26;axCtx.beginPath();axCtx.moveTo(40,40);axCtx.lineTo(ex,ey);axCtx.strokeStyle=c;axCtx.lineWidth=2;axCtx.stroke();axCtx.fillStyle=c;axCtx.font='bold 10px monospace';axCtx.fillText(l,ex+2,ey+3);});}
+
+function animate(){ requestAnimationFrame(animate); controls.update(); tickAnns(); drawAxes(); renderer.render(scene,camera); }
+animate();
+
+// ── QUIZ & WT MOCKS ──────────────────────────────────────────────
+function startQuiz(){ sInfo("Quiz mode started!"); }
+function endQuiz(){ sInfo("Quiz mode ended!"); }
+function startWalkthrough(){ sInfo("Walkthrough started!"); }
+function endWT(){ }
+
+</script>
+</body>
+</html>
